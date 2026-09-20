@@ -157,6 +157,95 @@ extension WindowManagementSuite {
             #expect(SpaceGesture.dataVersion == [0, 0, 0, 2])
         }
 
+        // MARK: Instant Spaces
+
+        @Test(arguments: [0.1, 0.05, 1.0])
+        func travelClampsToTheMeasuredRange(_ travel: Double) {
+            #expect(SpaceGesture.clampedTravel(travel) == travel)
+            #expect(SpaceGesture.clampedTravel(0.02) == 0.05, "below the floor clamps up")
+            #expect(SpaceGesture.clampedTravel(0.0) == 0.05, "zero never posts")
+            #expect(SpaceGesture.clampedTravel(2.0) == 1.0, "above the ceiling clamps down")
+            #expect(SpaceGesture.clampedTravel(.nan) == 0.1, "non-finite travel falls back")
+            #expect(SpaceGesture.clampedTravel(.infinity) == 0.1, "infinite travel falls back")
+            #expect(SpaceGesture.defaultTravel == 0.1, "the default reads as instant")
+            #expect(SpaceGesture.minTravel == 0.05, "the floor is the measured race edge")
+            #expect(SpaceGesture.maxTravel == 1.0, "the ceiling is the native slide")
+        }
+
+        @Test func thePostingSignFlipsWithNaturalScrolling() {
+            #expect(SpaceGesture.postingSign(direction: .next, naturalScrolling: true) == -1.0)
+            #expect(SpaceGesture.postingSign(direction: .previous, naturalScrolling: true) == 1.0)
+            #expect(SpaceGesture.postingSign(direction: .next, naturalScrolling: false) == 1.0)
+            #expect(SpaceGesture.postingSign(direction: .previous, naturalScrolling: false) == -1.0)
+        }
+
+        @Test(arguments: [0.05, 0.1, 1.0], SpaceGesture.Phase.allCases)
+        func theInstantPathPostsATravelDockSwipeWithoutAliases(
+            _ travel: Double, _ phase: SpaceGesture.Phase
+        ) throws {
+            let next = SpaceGesture.instantFields(
+                phase: phase, direction: .next, travel: travel, naturalScrolling: true)
+            #expect(Self.integer(next, 55) == 30, "instant stays a DockControl event")
+            #expect(Self.integer(next, 110) == 23, "instant stays a dock swipe")
+            #expect(Self.integer(next, 132) == phase.rawValue, "instant carries the phase")
+            #expect(Self.integer(next, 123) == 1, "instant stays horizontal")
+            #expect(Self.double(next, 125) == 0.1, "instant starts at a nonzero position")
+            #expect(Self.double(next, 124) == -travel, "next posts negative travel while natural")
+            #expect(Self.value(next, 134) == nil, "instant writes no phase alias")
+            #expect(Self.value(next, 138) == nil, "instant writes no zoom delta")
+            #expect(Self.value(next, 169) == nil, "instant writes no process alias")
+            #expect(Self.value(next, 130) == nil, "instant writes no Y velocity")
+            #expect(Self.value(next, 4205) == nil, "the payload is never an ordinary field")
+            if phase == .ended {
+                #expect(Self.double(next, 129) == -9999, "ended flings at the commit velocity")
+            } else {
+                #expect(Self.value(next, 129) == nil, "only ended flings at the commit velocity")
+            }
+            let previous = SpaceGesture.instantFields(
+                phase: phase, direction: .previous, travel: travel, naturalScrolling: true)
+            #expect(Self.double(previous, 124) == travel)
+            if phase == .ended {
+                #expect(Self.double(previous, 129) == 9999)
+            }
+        }
+
+        @Test func theInstantPathFollowsNaturalScrollingAndClampsTravel() {
+            let natural = SpaceGesture.instantFields(
+                phase: .began, direction: .next, travel: 0.1, naturalScrolling: true)
+            #expect(Self.double(natural, 124) == -0.1)
+            let notNatural = SpaceGesture.instantFields(
+                phase: .began, direction: .next, travel: 0.1, naturalScrolling: false)
+            #expect(Self.double(notNatural, 124) == 0.1)
+            let clamped = SpaceGesture.instantFields(
+                phase: .ended, direction: .next, travel: 0.02, naturalScrolling: true)
+            #expect(Self.double(clamped, 124) == -0.05)
+        }
+
+        @Test(arguments: [SpaceGesture.Phase.began, .changed])
+        func anInstantEarlyPayloadIsAHeaderAndOneFluidRecord(_ phase: SpaceGesture.Phase) {
+            let payload = SpaceGesture.instantPayload(
+                phase: phase, direction: .next, travel: 0.1, naturalScrolling: true, timestamp: 7)
+            #expect(payload.count == 68, "a header plus a fluid record")
+            #expect(Self.read(payload, at: 24, as: UInt32.self) == 1, "one event")
+        }
+
+        @Test func anInstantEndedPayloadAppendsAVelocityRecord() {
+            let ended = SpaceGesture.instantPayload(
+                phase: .ended, direction: .next, travel: 0.1, naturalScrolling: true, timestamp: 7)
+            #expect(ended.count == 96, "a header plus two records")
+            #expect(
+                Self.read(ended, at: 64, as: Int32.self) == SpaceGesture.fixed1616(-0.1),
+                "instant progress carries signed travel")
+            #expect(
+                Self.read(ended, at: 84, as: Int32.self) == -9999 * 65_536,
+                "instant flings at the commit velocity")
+            let clamped = SpaceGesture.instantPayload(
+                phase: .ended, direction: .next, travel: 0.02, naturalScrolling: true, timestamp: 7)
+            #expect(
+                Self.read(clamped, at: 64, as: Int32.self) == SpaceGesture.fixed1616(-0.05),
+                "instant payload clamps travel too")
+        }
+
         // MARK: Reading results
 
         private static func fields(
