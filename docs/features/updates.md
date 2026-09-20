@@ -4,6 +4,9 @@ By default, Tinycast checks GitHub Releases twice a day and offers the newest re
 channel in a pill in the palette, then installs it at the next relaunch or quit. There is no Sparkle
 and no appcast: the release feed the website already reads is the feed the app reads.
 
+This fork publishes to its own repository, so `ReleaseFeed.repository` names `aang-dev-ag/tinycast`;
+every other rule here is upstream's, unchanged.
+
 ## Invariants
 
 - **Tinycast installs its own updates, and Homebrew stays out of the way.** Every cask declares
@@ -13,7 +16,7 @@ update && brew upgrade` therefore skips Tinycast entirely: it is never reported 
 uninstall` and `brew list` keep working unchanged.
 - **The updater selects `Tinycast-<version>.zip` by name.** A release without that exact archive
   is skipped. Only its matching `.zip.sig` can supply the release signature. Other assets can appear
-  in any order.
+  in any order. This fork publishes no `.sig`, and the updater logs and ignores its absence.
 - **A downloaded update is never quarantined.** macOS sets that flag for sandboxed downloaders and
   for apps that opt in with `LSFileQuarantineEnabled`, and Tinycast is neither. `Quarantine` checks
   anyway, and an app that still carries the flag is refused rather than installed.
@@ -22,9 +25,11 @@ uninstall` and `brew list` keep working unchanged.
   valid Ed25519 signature from the release key in `TinycastUpdatePublicKey` and the bundle is
   Developer ID signed by any team, or it satisfies the running copy's own designated requirement.
   Nothing is pinned: a new Apple team still updates through the key, and a new key through an
-  unchanged identity. Changing both in one release strands everyone. `notarized` is deliberately not
-  checked: it resolves the ticket through `syspolicyd` or the network, so an offline Mac would
-  refuse a bundle the signature already proves is ours.
+  unchanged identity. This fork publishes no `.sig`, so its self-signed builds travel the second
+  path alone: the same leaf certificate on both sides, which is why that identity must never rotate
+  ([signing.md](../signing.md#update-trust)). `notarized` is deliberately not checked — it resolves
+  the ticket through `syspolicyd` or the network, so an offline Mac would refuse a bundle the
+  signature already proves is ours.
 - **A build only ever updates within its own channel.** The channels are separate bundle ids installed
   side by side; crossing would mean installing a different app. `com.abueammar.tinycast.dev` never updates
   at all, and does not advertise the command.
@@ -129,12 +134,13 @@ One route, whatever the install came from:
 
 1. Stream the zip into `~/Library/Caches/<bundle-id>/Updates/`, with real byte progress and a Cancel
    that actually aborts the transfer, then fetch its `.sig` and check it against the release key.
-2. `ditto -x -k` it into a staging folder, and take whatever `.app` lands there; the bundle is named
+   This fork publishes no `.sig`, and a failed fetch is logged and treated as absent.
+2. `ditto -x -k` it into a staging folder, and take whatever `.app` lands there — the bundle is named
    for its channel, so it is `Tinycast Beta.app` on beta.
 3. Check quarantine natively; clear it if somehow present, and refuse the update if it survives.
 4. Verify the bundle id, the version, and that the code signature is valid and proves the bundle is
-   ours (through the release key, or through the running copy's own designated requirement), and
-   record its code-directory hash. A `.sig` that fails to download is logged and treated as absent.
+   ours — through the release key, or through the running copy's own designated requirement — and
+   record its code-directory hash.
 5. Offer Relaunch. At quit, by Relaunch or otherwise, the staged bundle is checked again against
    that hash, so a copy changed since staging is discarded, and `FileManager.replaceItemAt` swaps
    it in. The staging folder is on the same volume as `/Applications`, which is what lets this be
@@ -154,8 +160,9 @@ setting, clipboard entry, note or snippet is affected by an update, by `brew upg
 
 ## Releasing into it
 
-`.github/workflows/release.yml` publishes the DMG, updater zip and its signature from a single arm64
-build for either channel. The packaging script creates the zip with this command.
+`.github/workflows/release.yml` publishes two assets from one build: the DMG people download by hand
+and the cask installs, and `Tinycast-<version>.zip` for the updater. There is no `universal` job and
+no `.sig`, because every build here is a thin arm64 self-signed one. The zip is made with
 
 ```sh
 ditto -c -k --keepParent --sequesterRsrc "$APP" "dist/$ZIP_FILE"
@@ -169,6 +176,6 @@ then `<!-- tinycast:install -->`, then the install text. The app does not read t
 release wants the website's changelog to show has to go above that marker; see
 [release.md](../release.md#release-notes).
 
-**Both Homebrew casks must declare `auto_updates true`.** Without it Homebrew
+**Both casks must declare `auto_updates true`**, in the `homebrew-personal` tap. Without it Homebrew
 compares its Caskroom receipt against the cask version, sees a self-updated app as outdated forever,
 and re-installs over it on the next `brew upgrade`.

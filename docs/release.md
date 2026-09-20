@@ -23,25 +23,34 @@ on the staging folder.
 
 ## Signing & Gatekeeper
 
-CI releases are signed with the team's Developer ID, notarized and stapled, so a downloaded DMG
-opens without a Gatekeeper warning. Local builds, `build-dmg.sh` included, keep signing with
-`Tinycast Self-Signed` and are never notarized. Full details in [signing.md](signing.md).
+Every build here, CI releases included, is signed with `Tinycast Self-Signed` and never notarized:
+the Developer ID and notary key belong to the upstream account. macOS therefore quarantines a
+downloaded DMG. The Homebrew cask clears that flag in `postflight`, so brew users never see it;
+direct downloaders run `xattr -dr com.apple.quarantine "…/Tinycast.app"` once. Full details in
+[signing.md](signing.md).
 
 ## How the in-app updater consumes a release
 
-Both channels publish three assets from one Apple silicon build. People and Homebrew install
-`Tinycast-<version>.dmg`. The updater downloads `Tinycast-<version>.zip` and checks its signature
-in `Tinycast-<version>.zip.sig`. The workflow uses `ditto -c -k --keepParent --sequesterRsrc` to
-preserve the app’s code signature.
+Every release publishes two assets from one build: `Tinycast-<version>.dmg`, which people download by
+hand and which the cask installs, and `Tinycast-<version>.zip`, which the in-app updater installs. The
+zip is produced with `ditto -c -k --keepParent --sequesterRsrc` — the only zip that leaves the code
+signature verifiable, which matters because the updater refuses any bundle it cannot prove is ours.
+No `.sig` is published: a self-signed build has no release key to verify one against, so the updater
+matches the running copy's designated requirement instead ([signing.md](signing.md#update-trust)).
 
-The updater checks three things before offering a release.
+Both channels ship an arm64 build only, and the unmodified updater picks the thin zip on Apple
+silicon. An Intel Mac is offered nothing, which is the honest answer: this fork has no x86_64 slice
+and a thin build would install and then refuse to launch.
 
-- **The zip name matches the version.** For example, `v0.3.0-beta.2` needs `Tinycast-0.3.0-beta.2.zip`.
+Three things a release must keep true, or the updater skips it:
+
+- **It carries a `Tinycast-<version>.zip` asset this Mac can run.** A DMG-only release is not
+  installable and is not offered.
 - **The tag parses as `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-beta.N`,** and agrees with the
   `prerelease` flag. A tag of any other shape is treated as mis-published and skipped.
 - **It is not a draft.**
 
-**Every cask declares `auto_updates true`.** That is Homebrew's flag for an app that manages its own
+**Both casks declare `auto_updates true`.** That is Homebrew's flag for an app that manages its own
 version, and it is what keeps `brew update && brew upgrade` from fighting an app that updated itself:
 brew never reports Tinycast outdated, never re-downloads it, and never rolls a self-updated copy back.
 Removing that line would reintroduce exactly those three problems. See
@@ -54,39 +63,44 @@ There is no CI workflow and no automated reviewer, so the whole bar in
 
 ## Releasing
 
-`.github/workflows/release.yml` builds and publishes the release on GitHub Actions.
-Choose **Actions** → **Release** → **Run workflow** and set the channel and version.
+`.github/workflows/release.yml` builds and publishes a DMG from GitHub Actions, no local machine
+needed. Run it from the **personal-fork** branch (`Release` → **Use workflow from** →
+`personal-fork` → **Run workflow**) — the workflow refuses any other branch — and pick:
 
 - **channel**: `beta` or `stable`. Each builds a distinct app (`Tinycast Beta.app` / `Tinycast.app`)
-  with its own bundle id, alongside the local `Tinycast Dev.app`. A new beta dispatch adds
-  `-beta.N` using the Actions run number. A retry keeps that number. Stable ships the version as-is.
+  with its own bundle id, alongside the local `Tinycast Dev.app`. Beta gets an auto-incrementing
+  `-beta.N` suffix (`N` = the Actions run number) so re-running never collides; stable ships the
+  version as-is.
 - **version**: base semver, e.g. `0.2.0`.
 
-The workflow requests GitHub's `xcode-27` runner first and selects a released Xcode 27. It checks
-the remote for an existing tag or release before signing and rechecks the tag before publication.
-It publishes the DMG, zip and signature under
-`v<full-version>` at the original commit. Beta is marked as a prerelease. On success
-it also announces the release on Discord. A stable run also dispatches the Website workflow, because
-the site reads the latest version and the [changelog](https://tinycast.dev/changelog/) from GitHub at
-build time.
+Its first step is `Scripts/check-migrations.sh`: a migration that a stable release already shipped
+stops the run until it is deleted ([migrations.md](migrations.md)). The check reads tags and history,
+so the checkout fetches every commit without blobs.
 
-The workflow verifies that the app, `ClipboardTextHelper`, `FileIndexHelper` and `Tinycast Dictation`
-each contain only arm64 code and target macOS 26.0. The app’s `LSMinimumSystemVersion` must
-also be `26.0`.
+It builds on an `xcode-27` runner with the newest released Xcode 27, checks the remote for an existing
+tag or release before signing, and rechecks the tag before publication. It publishes a GitHub Release
+tagged `v<full-version>` with a versioned DMG and zip asset, marked prerelease for beta. On success
+it bumps the matching cask in the tap and announces the release on Discord. A stable run also
+dispatches the Website workflow, because the site reads the latest version and the
+[changelog](https://tinycast.dev/changelog/) from GitHub at build time.
 
-The job runs in the `release` environment, which holds the signing and notary secrets and deploys
-from `main` only ([signing.md](signing.md#2-the-release-secrets)). After `verify-signature.sh`,
-`Scripts/package-release.sh` packs and signs the DMG, submits it once with `notarytool --wait`, and
-staples the ticket to the DMG and to the app before zipping it, so the updater's zip is stapled too.
-Any status but `Accepted` prints Apple's log and stops the run before anything is published.
-`Scripts/sign-update.swift` then signs the zip, and fails the run if the built app trusts a different
-update key. `Scripts/check-update-path.sh` runs just before notarizing, and fails the run unless the
-last release on the channel would install this build ([signing.md](signing.md#update-trust)).
+The job pins `ARCHS` explicitly and checks that the app, `ClipboardTextHelper`, `FileIndexHelper` and
+`Tinycast Dictation` each contain only arm64 code and target macOS 26.0. The app’s
+`LSMinimumSystemVersion` must also be `26.0`.
 
-Before building, the job installs the channel's profile from `Config/Profiles/` and runs
-`Scripts/check-cloudkit-schema.sh`, which stops the run unless the channel's container has every
-field of `Config/CloudKit/schema.ckdb` in Production. A Developer ID build reaches only Production,
-where a missing field fails every save. `cktool` can't write Production, so a schema change ships in
+These releases stay self-signed, so the job names no provisioning profile and passes no
+`TinycastCloud` entitlements: the project's own `Tinycast/Tinycast.entitlements` apply. iCloud Sync
+therefore needs the upstream Developer ID build, which this fork cannot make
+([signing.md](signing.md#icloud-sync)). After `verify-signature.sh`, the job packages the DMG and zip
+itself with `make-dmg.sh` and `ditto`. `Scripts/check-update-path.sh` runs first, and fails the run
+unless the last release on the channel would install this build
+([signing.md](signing.md#update-trust)).
+
+Before building, the job runs `Scripts/check-cloudkit-schema.sh`, which stops the run unless the
+channel's container has every field of `Config/CloudKit/schema.ckdb` in Production. A Developer ID
+build reaches only Production, where a missing field fails every save. The check needs a
+`CLOUDKIT_MANAGEMENT_TOKEN` repo secret; without one the step logs a warning and skips, so a
+self-signed fork release still publishes. `cktool` can't write Production, so a schema change ships in
 two steps before the release: `./Scripts/deploy-cloudkit-schema.sh iCloud.<bundle id>` imports it
 into Development, then **Deploy Schema Changes** in the CloudKit Console takes it to Production
 ([icloud-sync.md](features/icloud-sync.md#cloudkit)).
@@ -95,27 +109,6 @@ Channel builds set `TINYCAST_PRODUCT_NAME` and `TINYCAST_BUNDLE_IDENTIFIER`. Onl
 the channel name. A global `PRODUCT_NAME` override makes both Swift packages emit the same object file.
 The Dictation helper derives its own identifier with a `.dictation` suffix. Signature verification
 checks that its bundle and signing identifiers agree and remain distinct from the main app.
-
-### Automatic macOS fallback
-
-The [fallback workflow](../.github/workflows/macos-fallback.yml) runs from `main`. Enable it separately
-in each repository.
-
-1. Connect the repository to [Groundbox](https://groundbox.dev/docs/ci) and check its macOS capacity.
-2. In **Actions → macOS fallback → Run workflow**, select `main`. Run once on `xcode-27` and once
-   on `groundbox-macos` at the same commit. Check pickup time, the Xcode 27 build number, release
-   tools and unsigned build. These checks have read-only access and skip the release environment.
-3. Once the provider is trusted with [release credentials](signing.md#2-the-release-secrets), set
-   the **repository variable** `MACOS_FALLBACK` to `groundbox-macos` under **Settings → Secrets and
-   variables → Actions → Variables**. Remove it to disable automatic fallback.
-
-GitHub keeps the job until a Mac starts it or GitHub reports that it failed to acquire a runner.
-A late pickup runs on GitHub. The fallback never cancels a queued job.
-
-Only a failed first attempt with GitHub's runner acquisition error, no assigned runner and zero
-steps qualifies for a single [retry of the same run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
-The retry keeps the original commit and build number. A manual cancellation, a failed build or
-missing evidence stops recovery. Manual retries use GitHub.
 
 ### Release notes
 
@@ -144,7 +137,11 @@ Two details the script exists for:
 The Discord announcement carries the same changelog, truncated to fit Discord's component limit, and
 pings `@everyone`.
 
-### Homebrew casks
+### Homebrew tap automation
 
-`tinycast` and `tinycast@beta` are in [homebrew/cask](https://github.com/Homebrew/homebrew-cask),
-where Homebrew's autobump bot bumps each one after a release.
+Each job's final step rewrites the `version` + `sha256` of its cask (`tinycast` or `tinycast@beta`)
+in the [`homebrew-personal`](https://github.com/aang-dev-ag/homebrew-personal) tap and pushes. It
+needs a `HOMEBREW_TAP_TOKEN` repo secret — a fine-grained PAT with **Contents: read/write** on the
+tap repo. Without the secret the step logs a warning and skips; the release still publishes. The
+`sed` is anchored to `^  version` / `^  sha256`, so a cask's two-space indent on those lines is
+load-bearing.
