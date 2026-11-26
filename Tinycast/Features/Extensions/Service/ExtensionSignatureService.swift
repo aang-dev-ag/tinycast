@@ -10,7 +10,7 @@ nonisolated struct ExtensionSignatureService: Sendable {
         case invalidSignature(OSStatus)
     }
 
-    static let identifierPrefix = "com.abueammar.tinycast.ext."
+    static let identifierPrefix = "com.tinycast.app.ext."
 
     private let teamID: String?
 

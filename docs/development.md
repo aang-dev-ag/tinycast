@@ -57,7 +57,7 @@ download on demand; none are app resources.
 
 ### The dev channel
 
-Debug builds are a separate channel: **`Tinycast Dev.app`**, bundle id `com.abueammar.tinycast.dev`.
+Debug builds are a separate channel: **`Tinycast Dev.app`**, bundle id `com.tinycast.app.dev`.
 Every persisted thing is keyed by bundle id: `~/Library/Preferences/<id>.plist` (settings and hotkey
 bindings), `~/Library/Application Support/<id>/` (the onboarding marker, Notes, snippets, quicklinks,
 clipboard history, calculator history, launch ranking and frequent emoji; Notes and snippets unless
@@ -91,7 +91,7 @@ link bundles you trust.
 To set up Hello, run these commands once from the root of `tinycast-extensions`.
 
 ```sh
-folder="$HOME/Library/Application Support/com.abueammar.tinycast.dev/DeveloperExtensions"
+folder="$HOME/Library/Application Support/com.tinycast.app.dev/DeveloperExtensions"
 swift run tinycast build hello && swift run tinycast pack hello &&
   mkdir -p "$folder" &&
   ln -s "$PWD/extensions/hello/.build/hello.tcext" "$folder/"

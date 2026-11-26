@@ -7,7 +7,7 @@ import os
 @MainActor
 enum ExtensionPowerSystem {
     private static let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
+        subsystem: Bundle.main.bundleIdentifier ?? "com.tinycast.app", category: "Extensions")
 
     static func onACPower() -> Bool {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),

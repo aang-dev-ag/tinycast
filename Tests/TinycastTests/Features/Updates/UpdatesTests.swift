@@ -66,9 +66,9 @@ extension UpdatesSuite {
         }
 
         @Test(arguments: [
-            (String?.some("com.abueammar.tinycast"), ReleaseChannel.stable, true),
-            ("com.abueammar.tinycast.beta", .beta, true),
-            ("com.abueammar.tinycast.dev", .development, false),
+            (String?.some("com.tinycast.app"), ReleaseChannel.stable, true),
+            ("com.tinycast.app.beta", .beta, true),
+            ("com.tinycast.app.dev", .development, false),
             (String?.none, .development, false)
         ])
         func bundleIdentitySelectsWhetherAndHowTheAppUpdates(

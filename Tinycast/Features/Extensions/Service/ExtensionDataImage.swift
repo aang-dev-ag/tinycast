@@ -22,7 +22,7 @@ nonisolated enum ExtensionDataImage {
     private static let maximumThumbnailSide = 512
     private static let maximumAnimationBytes = 4 << 20
     private static let maximumAnimationFrames = 160
-    private static let thumbnailQueue = DispatchQueue(label: "com.abueammar.tinycast.extensions.images")
+    private static let thumbnailQueue = DispatchQueue(label: "com.tinycast.app.extensions.images")
     private static let formats = [
         UTType.png.identifier, UTType.jpeg.identifier, UTType.gif.identifier, UTType.webP.identifier
     ]

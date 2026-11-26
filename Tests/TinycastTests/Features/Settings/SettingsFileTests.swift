@@ -359,8 +359,8 @@ extension SettingsSuite {
         }
 
         @Test(arguments: [
-            ("com.abueammar.tinycast", "tinycast"), ("com.abueammar.tinycast.dev", "tinycast-dev"),
-            ("com.abueammar.tinycast.beta", "tinycast-beta"), ("org.example.cast", "org.example.cast")
+            ("com.tinycast.app", "tinycast"), ("com.tinycast.app.dev", "tinycast-dev"),
+            ("com.tinycast.app.beta", "tinycast-beta"), ("org.example.cast", "org.example.cast")
         ])
         func bundleIDsDetermineTheSettingsPath(_ bundleID: String, _ folder: String) {
             #expect(
