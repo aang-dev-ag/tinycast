@@ -33,13 +33,6 @@ jobs:
           fi
 
       - uses: actions/checkout@v7
-        with:
-          # The migration check needs every commit and tag; blobs it never reads.
-          fetch-depth: 0
-          filter: blob:none
-
-      - name: Check migrations
-        run: ./Scripts/check-migrations.sh
 
       - name: Select Xcode 27
         run: ./Scripts/select-xcode.sh

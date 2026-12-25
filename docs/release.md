@@ -73,10 +73,6 @@ needed. Run it from the **personal-fork** branch (`Release` → **Use workflow f
   version as-is.
 - **version**: base semver, e.g. `0.2.0`.
 
-Its first step is `Scripts/check-migrations.sh`: a migration that a stable release already shipped
-stops the run until it is deleted ([migrations.md](migrations.md)). The check reads tags and history,
-so the checkout fetches every commit without blobs.
-
 It builds on an `xcode-27` runner with the newest released Xcode 27, checks the remote for an existing
 tag or release before signing, and rechecks the tag before publication. It publishes a GitHub Release
 tagged `v<full-version>` with a versioned DMG and zip asset, marked prerelease for beta. On success
