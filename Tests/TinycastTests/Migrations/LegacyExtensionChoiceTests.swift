@@ -65,19 +65,15 @@ extension MigrationsSuite {
         @Test func restoresTheLastReleaseOfItsOwnChannel() throws {
             try install("linear")
             let stable = try #require(choice(on: .stable))
-            let beta = try #require(choice(on: .beta))
-            let downloads = "https://github.com/abue-ammar/tinycast/releases/download"
+            let downloads = "https://github.com/aang-dev-ag/tinycast/releases/download"
 
-            #expect(stable.release.version == AppVersion("0.22.0"))
-            #expect(stable.release.assetURL.absoluteString == "\(downloads)/v0.22.0/Tinycast-0.22.0.zip")
+            #expect(stable.release.version == AppVersion("0.16.0"))
+            #expect(stable.release.assetURL.absoluteString == "\(downloads)/v0.16.0/Tinycast-0.16.0.zip")
             #expect(
                 stable.release.signatureURL?.absoluteString
-                    == "\(downloads)/v0.22.0/Tinycast-0.22.0.zip.sig")
-            #expect(stable.diskImage.absoluteString == "\(downloads)/v0.22.0/Tinycast-0.22.0.dmg")
-            #expect(beta.release.version == AppVersion("0.22.0-beta.157"))
-            #expect(
-                beta.release.assetURL.absoluteString
-                    == "\(downloads)/v0.22.0-beta.157/Tinycast-0.22.0-beta.157.zip")
+                    == "\(downloads)/v0.16.0/Tinycast-0.16.0.zip.sig")
+            #expect(stable.diskImage.absoluteString == "\(downloads)/v0.16.0/Tinycast-0.16.0.dmg")
+            #expect(choice(on: .beta) == nil, "the fork has shipped no beta with the old runtime")
         }
 
         @Test func asksNothingWithoutAnInstallOrARelease() throws {

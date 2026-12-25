@@ -45,9 +45,8 @@ struct LegacyExtensionChoice: Sendable {
 
     private static func lastVersion(on channel: ReleaseChannel) -> AppVersion? {
         switch channel {
-        case .stable: AppVersion("0.22.0")
-        case .beta: AppVersion("0.22.0-beta.157")
-        case .development: nil
+        case .stable: AppVersion("0.16.0")
+        case .beta, .development: nil
         }
     }
 }

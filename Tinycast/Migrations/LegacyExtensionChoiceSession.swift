@@ -85,7 +85,7 @@ final class LegacyExtensionChoiceSession {
             do {
                 let staged = try await installer.prepare(release) { _ in }
                 try installer.install(staged)
-                // Also replaces the record 0.22.0 would report as a failed install of this build.
+                // Also replaces the record 0.16.0 would report as a failed install of this build.
                 do {
                     try UpdateCheckStore.postponeChecks(until: LegacyExtensionChoice.updateChecksResume)
                 } catch {

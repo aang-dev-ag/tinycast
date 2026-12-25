@@ -43,21 +43,21 @@ using the squash commit if the change was squashed.
 **Purpose**
 
 On the first launch of this build and every relaunch, the main app removes the earlier extension
-runtime's data for its own channel. This includes users upgrading from a build older than 0.22.0.
+runtime's data for its own channel. This includes users upgrading from a build older than 0.23.0.
 The test host, Settings process and color sampler do not initiate the sweep. The file sweep logs
 deletion errors and runs again at the next launch.
 
-A stable or beta build first asks whether to keep the old extensions when `extensions/` still
+A stable build first asks whether to keep the old extensions when `extensions/` still
 holds an install the sweep recognizes. `LegacyExtensionChoiceSession` runs in place of
 `TinycastApp`, so no store, sync or cleanup touches the data before the answer. It is the one dialog
 presented outside `DialogController`. `LegacyExtensionChoiceView` builds a wide dialog from
 `DialogPanel`, `DialogSymbol` and the modal action buttons: the installs with their icons, one line
 per choice, and Quit leading the actions. It stays up when another app is active.
 
-- **Keep Extensions** installs the channel's last release that runs them (0.22.0 or
-  0.22.0-beta.157) through `UpdateInstaller`, with the release signature and code-signing checks of
-  any update. It leaves automatic update checks as the user set them, but rewrites the update-check
-  record with `UpdateCheckStore.postponeChecks` as last checked on
+- **Keep Extensions** installs the fork's last release that runs them (0.16.0; the fork never
+  shipped a beta with them) through `UpdateInstaller`, with the release signature and code-signing
+  checks of any update. It leaves automatic update checks as the user set them, but rewrites the
+  update-check record with `UpdateCheckStore.postponeChecks` as last checked on
   `LegacyExtensionChoice.updateChecksResume` (February 1, 2027). The older release then offers no
   update until that date passes, and Settings → About reads "Last checked in N days" until then.
   The rewrite also drops the record naming this build as installed, which the older release would
@@ -105,7 +105,7 @@ per choice, and Quit leading the actions. It stays up when another app is active
 **Safe to remove when**
 
 Remove the choice and the sweep together, with the release that enables native Store installation
-(planned for late January or early February 2027). After that, a Mac still on 0.22.0 that upgrades
+(planned for late January or early February 2027). After that, a Mac still on 0.16.0 that upgrades
 is not asked: its old extensions stop working and their files stay unused. A Mac skipping all cleanup
 builds can retain local leftovers. Cloud cleanup requires a Mac that confirmed removal from iCloud
 to sync. Old clients can publish retired data again after retirement.
